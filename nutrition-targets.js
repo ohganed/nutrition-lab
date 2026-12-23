@@ -60,7 +60,7 @@ function mount(){
  profilePanel=document.createElement('details');profilePanel.className='nl-profile';profilePanel.open=!ageGroup(Number(p.age))||!p.sex;
  profilePanel.innerHTML='<summary id="nl-profile-title">1日の栄養基準・身体情報</summary><div class="nl-fields"><label>年齢（歳）<input data-nl="age" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="年齢"></label><label>性別（基準区分）<select data-nl="sex"><option value="">選択</option><option>男性</option><option>女性</option></select></label><label>身長（cm）<input data-nl="height" type="number" min="100" max="230" step="0.1" inputmode="decimal" placeholder="任意"></label><label>体重（kg）<input data-nl="weight" type="number" min="30" max="250" step="0.1" inputmode="decimal" placeholder="任意"></label><label>身体活動量<select data-nl="activity"><option>低い</option><option>ふつう</option><option>高い</option></select></label><label>エネルギー基準<select data-nl="method"><option value="personal">個人推定（成人）</option><option value="excel">従来Excel基準</option></select></label></div><p class="nl-profile-note" id="nl-profile-note"></p>';
  document.querySelector('.workspace-bar').before(profilePanel);
- for(const el of profilePanel.querySelectorAll('[data-nl]')){el.value=p[el.dataset.nl];el.addEventListener('change',()=>{p[el.dataset.nl]=el.value;try{localStorage.setItem(storageKey,JSON.stringify(p));storeError=false;}catch{storeError=true;}paint();});}
+ for(const el of profilePanel.querySelectorAll('[data-nl]')){el.value=p[el.dataset.nl];el.addEventListener('change',()=>{p[el.dataset.nl]=el.value;try{localStorage.setItem(storageKey,JSON.stringify(p));storeError=false;}catch{storeError=true;}paint();renderResearch();renderSimulation();});}
  rootPanel=document.createElement('section');rootPanel.className='nl-daily';rootPanel.setAttribute('aria-label','1日の栄養基準との比較');
  rootPanel.innerHTML='<h3>1日の栄養摂取バランス</h3><p id="nl-daily-note"></p><div id="nl-daily-main"></div><details id="nl-extra" hidden><summary>ビタミン・ミネラル・全成分の比較</summary><div id="nl-daily-extra"></div></details>';
  document.querySelector('#nutrition-summary').before(rootPanel);
@@ -90,6 +90,93 @@ function paint(){
  extra.innerHTML=regular.map(html).join('')+(refs.length?'<h4 class="nl-target-heading">比較専用の参考値（充足率ではない）</h4>'+refs.map(html).join(''):'');
  detail.hidden=false;
 }
-const api={ageGroup,energyEstimate,targets,percentage,update(ctx){current=ctx;mount();paint();}};
+// Read-only research analysis; never changes food records or profile.
+let researchDialog=null, researchPeriod=7, researchSelection='protein', researchIncludePartial=false, researchFilter='all';
+function periodStats(days,key,includePartial=false){
+ const eligible=days.filter(d=>d.complete||(includePartial&&d.count>0));
+ const usable=eligible.filter(d=>{const n=d.totals[key];return n&&n.missing===0&&(n.known>0||d.complete&&d.count===0)&&Number.isFinite(n.value);});
+ const values=usable.map(d=>d.totals[key].value);
+ return {eligible,usable,average:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,missingDays:eligible.length-usable.length,estimatedDays:usable.filter(d=>d.totals[key].estimated>0).length,min:values.length?Math.min(...values):null,max:values.length?Math.max(...values):null};
+}
+function belowReference(days,key,target,includePartial=false){
+ const stats=periodStats(days,key,includePartial);
+ if(!target||target.category!=='guideline'||!Number.isFinite(target.value)||target.value<=0||stats.usable.length<4)return null;
+ const below=stats.usable.filter(d=>d.totals[key].value<target.value).length;
+ return {below,count:stats.usable.length,average:stats.average,target:target.value};
+}
+function rankContributions(days,key,includePartial=false){
+ const {usable}=periodStats(days,key,includePartial),foods=new Map();
+ for(const d of usable)for(const f of d.foods||[]){
+  if(!Number.isFinite(f.value)||f.value<0)continue;
+  const prev=foods.get(f.id)||{id:f.id,name:f.name,value:0,grams:0};
+  prev.value+=f.value;prev.grams+=f.grams;foods.set(f.id,prev);
+ }
+ const total=usable.reduce((v,d)=>v+d.totals[key].value,0);
+ return {total,days:usable.length,rows:[...foods.values()].sort((a,b)=>b.value-a.value).map(f=>({...f,share:total>0?f.value/total*100:null}))};
+}
+const researchCSS=`
+.nl-research-open{width:100%;font-size:13px;font-weight:650;margin:0 0 15px;padding:11px;background:#e7f2e6;border-color:#c4d8c7;color:#265e43}
+#nl-research-dialog{width:min(940px,calc(100% - 20px));max-height:94dvh;padding:20px;border-radius:16px;background:#f7faf4}
+.nl-r-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-20px;background:#f7faf4;padding:8px 0;z-index:2}.nl-r-head h2{font-size:20px;margin:0}.nl-r-head button{font-size:13px}
+.nl-r-control{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:12px 0}.nl-r-control label{display:grid;gap:5px;font-size:12px;color:#52695a}.nl-r-control select{font-size:14px;width:100%}.nl-r-note{font-size:12px;line-height:1.65;color:#5c6f62;margin:8px 0}
+.nl-r-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}.nl-r-card{padding:13px;background:white;border:1px solid #dae5d8;border-radius:10px;min-width:0}.nl-r-card span{font-size:11px;color:#607565;display:block}.nl-r-card strong{font-size:clamp(16px,3vw,23px);display:block;margin:7px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.nl-r-card small{font-size:10px;line-height:1.5;color:#607565}
+.nl-r-section{background:#fff;border:1px solid #dce6d8;border-radius:12px;padding:14px;margin-top:12px}.nl-r-section h3{font-size:15px;margin:0 0 9px}.nl-r-chart{display:grid;grid-template-columns:34px 1fr;gap:5px;margin:10px 0}.nl-r-axis{height:145px;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;color:#68786b}.nl-r-bars{display:grid;height:145px;border-bottom:1px solid #bac9b8;background:repeating-linear-gradient(to top,#e7eee5 0 1px,transparent 1px 25%);position:relative;gap:3px;align-items:end;min-width:0}.nl-r-100{position:absolute;left:0;right:0;border-top:2px dashed #56735d;pointer-events:none;z-index:1}.nl-r-col{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center}.nl-r-bar{width:100%;height:var(--h);background:linear-gradient(0deg,#c3e4cc,#236c50);border-radius:4px 4px 0 0;min-height:2px}.nl-r-bar.incomplete{background:repeating-linear-gradient(45deg,#b6c7b4 0 4px,#e4ebe0 4px 8px)}.nl-r-bar.reference{background:linear-gradient(0deg,#d3d9e5,#5a6d8b)}.nl-r-bar.limit{background:linear-gradient(0deg,#e5d5a6,#cd994d)}.nl-r-bar.limit.over{background:linear-gradient(0deg,#e5d5a6,#b94c42)}.nl-r-date-labels{display:flex;justify-content:space-between;font-size:10px;color:#68786b;padding-left:39px}
+.nl-r-table{width:100%;border-collapse:collapse;font-size:12px}.nl-r-table th,.nl-r-table td{padding:6px 4px;text-align:left;white-space:normal}.nl-r-table tbody td:last-child{text-align:right}.nl-r-mini{width:100%;height:7px;background:#e3eae1;border-radius:5px;overflow:hidden;min-width:55px}.nl-r-mini i{display:block;height:100%;background:linear-gradient(90deg,#c3e4cc,#236c50);border-radius:5px}.nl-r-mini.reference i{background:linear-gradient(90deg,#d3d9e5,#5a6d8b)}.nl-r-mini.limit i{background:linear-gradient(90deg,#e5d5a6,#cd994d)}.nl-r-mini.limit.over i{background:linear-gradient(90deg,#e5d5a6,#b94c42)}
+.nl-r-list{display:grid;gap:7px}.nl-r-watch{padding:9px;border-radius:8px;background:#f1f5ed;font-size:12px;display:flex;justify-content:space-between;gap:10px}.nl-r-pct{font-weight:650;white-space:nowrap}.nl-r-filter{font-size:12px;display:flex;align-items:center;gap:8px;margin:8px 0}.nl-r-filter select{font-size:13px}.nl-simulation{border-top:1px solid #d6e3d5;margin-top:10px;padding-top:4px}.nl-simulation summary{font-size:13px;white-space:normal}.nl-simulation select{font-size:12px;max-width:100%;margin:6px 0}
+@media(max-width:680px){#nl-research-dialog{padding:13px;max-height:94dvh}.nl-r-head{top:-13px}.nl-r-head h2{font-size:17px}.nl-r-control{grid-template-columns:1fr 1fr}.nl-r-control label:last-child{grid-column:1/-1}.nl-r-cards{gap:5px}.nl-r-card{padding:9px 7px}.nl-r-section{padding:11px}.nl-r-table{font-size:11px}.nl-r-chart{grid-template-columns:30px 1fr}.nl-r-axis{font-size:9px}}
+`;
+function mountResearch(){
+ if(researchDialog)return;
+ const style=document.createElement('style');style.textContent=researchCSS;document.head.append(style);
+ const button=document.createElement('button');button.type='button';button.className='nl-research-open';button.textContent='栄養研究・期間分析';button.addEventListener('click',()=>{researchDialog.showModal();renderResearch();});rootPanel.before(button);
+ researchDialog=document.createElement('dialog');researchDialog.id='nl-research-dialog';
+ researchDialog.innerHTML='<div class="nl-r-head"><h2>栄養研究・期間分析</h2><button type="button" id="nl-r-close">閉じる</button></div><p class="nl-r-note" id="nl-r-anchor"></p><div class="nl-r-control"><label>期間<select id="nl-r-period"><option value="1">記録日</option><option value="7" selected>直近7日</option><option value="30">直近30日</option></select></label><label>集計対象<select id="nl-r-valid"><option value="complete">記録完了日のみ</option><option value="entered">入力途中も含む（暫定）</option></select></label><label>詳しく見る栄養素<select id="nl-r-nutrient"></select></label></div><div id="nl-r-body"></div><section class="nl-r-section"><h3>全成分の期間平均</h3><div class="nl-r-filter"><label for="nl-r-filter">表示</label><select id="nl-r-filter"><option value="all">全成分</option><option value="main">主要栄養素</option><option value="vitamins">ビタミン</option><option value="minerals">ミネラル</option><option value="comparison">比較専用参考値</option></select></div><div id="nl-r-averages"></div></section>';
+ document.body.append(researchDialog);
+ researchDialog.querySelector('#nl-r-close').onclick=()=>researchDialog.close();
+ researchDialog.querySelector('#nl-r-period').onchange=e=>{researchPeriod=Number(e.target.value);renderResearch();};
+ researchDialog.querySelector('#nl-r-valid').onchange=e=>{researchIncludePartial=e.target.value==='entered';renderResearch();};
+ researchDialog.querySelector('#nl-r-nutrient').onchange=e=>{researchSelection=e.target.value;renderResearch();};
+ researchDialog.querySelector('#nl-r-filter').onchange=e=>{researchFilter=e.target.value;renderResearch();};
+ researchDialog.querySelector('#nl-r-nutrient').innerHTML=current.nutrients.map(n=>'<option value="'+esc(n.key)+'">'+esc(n.label)+'（'+esc(n.unit)+'）</option>').join('');
+ researchDialog.querySelector('#nl-r-nutrient').value=researchSelection;
+ const sim=document.createElement('details');sim.id='nl-simulation';sim.className='nl-simulation';sim.hidden=true;
+ sim.innerHTML='<summary>記録日の食事＋実験の組み合わせ</summary><p class="nl-r-note">元の食事は変更せず、実験で追加した食品を合算して比較します。</p><label>比較する栄養素<select id="nl-sim-nutrient"></select></label><div id="nl-sim-result"></div>';
+ rootPanel.append(sim);
+ const sel=sim.querySelector('select');sel.innerHTML=current.nutrients.map(n=>'<option value="'+esc(n.key)+'">'+esc(n.label)+'</option>').join('');sel.value='protein';sel.onchange=renderSimulation;
+}
+function miniBar(pct,category,scale=150){
+ return !Number.isFinite(pct)?'—':'<div class="nl-r-mini '+esc(category||'')+(category==='limit'&&pct>=100?' over':'')+'" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,pct/scale*100))+'%"></i></div>';
+}
+function renderResearch(){
+ if(!researchDialog?.open||!current||typeof current.research!=='function')return;
+ const result=current.research(researchPeriod,researchSelection),days=result.days,n=current.nutrients.find(x=>x.key===researchSelection),t=targets(p),target=t?.values[n.key],stats=periodStats(days,n.key,researchIncludePartial);
+ const pct=stats.average!==null&&target?.value>0?stats.average/target.value*100:null;
+ const completed=days.filter(d=>d.complete).length,entered=days.filter(d=>d.count>0).length;
+ const targetType=target?.category==='limit'?'上限目標比':target?.category==='comparison'?'参考値比':target?.category==='range'?'範囲中点比':'基準比';
+ researchDialog.querySelector('#nl-r-anchor').textContent=result.start+' ～ '+result.end+'（記録日を起点）・基準は現在の身体情報で再計算。欠測のある栄養素の日は平均・食品寄与率から除外。';
+ const usePct=target?.value>0, usableSet=new Set(stats.usable.map(d=>d.date));
+ const values=days.map(d=>usableSet.has(d.date)?(usePct?d.totals[n.key].value/target.value*100:d.totals[n.key].value):null);
+ const maxValue=Math.max(0,...values.filter(v=>v!==null)),scale=usePct?Math.max(150,Math.ceil(maxValue/50)*50):Math.max(1,Math.ceil(maxValue*10)/10);
+ const bars=days.map((d,i)=>{const v=values[i],q=v===null?'対象外':fmt(v)+(usePct?'%':' '+n.unit);return '<div class="nl-r-col" title="'+esc(d.date+' '+q+(d.complete?'':'・途中'))+'">'+(v===null?'':('<div role="img" aria-label="'+esc(d.date+' '+q+(d.complete?'':'・途中'))+'" class="nl-r-bar '+(d.complete?'':'incomplete ')+(target?.category==='comparison'?'reference':target?.category==='limit'?'limit'+(v>=100?' over':''):'')+'" style="--h:'+Math.min(100,Math.max(0,v/scale*100))+'%"></div>'))+'</div>';}).join('');
+ const chart='<div class="nl-r-chart"><div class="nl-r-axis"><span>'+fmt(scale)+(usePct?'%':'')+'</span><span>'+fmt(scale/2)+(usePct?'%':'')+'</span><span>0</span></div><div class="nl-r-bars" style="grid-template-columns:repeat('+days.length+',minmax(0,1fr))">'+(usePct?'<span class="nl-r-100" style="bottom:'+100/scale*100+'%" title="100%の基準線"></span>':'')+bars+'</div></div><div class="nl-r-date-labels"><span>'+esc(result.start.slice(5))+'</span><span>'+esc(result.end.slice(5))+'</span></div>';
+ const c=rankContributions(days,n.key,researchIncludePartial);
+ const cHtml=c.rows.length?'<table class="nl-r-table"><thead><tr><th>食品</th><th>摂取量合計</th><th>寄与率</th></tr></thead><tbody>'+c.rows.slice(0,12).map(f=>'<tr><td>'+esc(f.name)+'<br><small>'+fmt(f.grams)+'g</small></td><td>'+fmt(f.value)+' '+esc(n.unit)+'</td><td>'+(f.share===null?'—':fmt(f.share)+'%')+miniBar(f.share,'',100)+'</td></tr>').join('')+'</tbody></table>':'<p class="nl-r-note">集計できる食品データがありません。</p>';
+ const watches=t?current.nutrients.map(n=>({n,s:belowReference(days,n.key,t.values[n.key],researchIncludePartial)})).filter(x=>x.s&&x.s.below>=Math.ceil(x.s.count*.75)&&x.s.average<x.s.target).sort((a,b)=>a.s.average/a.s.target-b.s.average/b.s.target):[];
+ const watchHtml=watches.length?watches.map(({n,s})=>'<div class="nl-r-watch"><span>'+esc(n.label)+'<br><small>'+s.below+' / '+s.count+'日で基準未満</small></span><span class="nl-r-pct">'+fmt(s.average/s.target*100)+'%</span></div>').join(''):'<p class="nl-r-note">条件に該当する栄養素はありません。比較には成分ごとに4日以上の有効データが必要です。</p>';
+ const dayTable='<details><summary>日別の数値・除外理由</summary><table class="nl-r-table"><thead><tr><th>日付</th><th>摂取量</th><th>状態</th></tr></thead><tbody>'+days.map((d,i)=>'<tr><td>'+esc(d.date.slice(5))+'</td><td>'+(values[i]===null?'—':fmt(d.totals[n.key].value)+' '+esc(n.unit)+(usePct?'（'+fmt(values[i])+'%）':''))+'</td><td>'+esc(d.complete?'完了':d.count?'入力途中':'未記録')+(d.totals[n.key].missing?'・成分欠測':'')+'</td></tr>').join('')+'</tbody></table></details>';
+ researchDialog.querySelector('#nl-r-body').innerHTML='<div class="nl-r-cards"><div class="nl-r-card"><span>記録完了</span><strong>'+completed+' / '+days.length+'日</strong><small>食品入力あり '+entered+'日</small></div><div class="nl-r-card"><span>'+esc(n.label)+' 平均</span><strong>'+fmt(stats.average)+' '+esc(n.unit)+'</strong><small>有効 '+stats.usable.length+'日・成分欠測 '+stats.missingDays+'日</small></div><div class="nl-r-card"><span>'+esc(targetType)+'</span><strong>'+(pct===null?'—':fmt(pct)+'%')+'</strong><small>'+(target?.value>0?'基準 '+fmt(target.value)+' '+esc(n.unit):'基準未設定')+'</small></div></div><section class="nl-r-section"><h3>'+esc(n.label)+'の推移</h3>'+chart+'<p class="nl-r-note">'+(usePct?'破線は100%の基準。':'縦軸は摂取量。')+' 入力途中は縞模様、未記録・欠測は空欄。推定値を含む有効日 '+stats.estimatedDays+'日。</p>'+dayTable+'</section><section class="nl-r-section"><h3>食品別の寄与率</h3><p class="nl-r-note">'+c.days+'有効日・合計 '+fmt(c.total)+' '+esc(n.unit)+'。選択成分の合計に占める食品の割合（上位12食品）。</p>'+cHtml+'</section><section class="nl-r-section"><h3>継続的に基準を下回る傾向</h3><p class="nl-r-note">推奨量・目安量などの成分で、有効日4日以上かつ75%以上の日が基準未満、期間平均も基準未満の場合に表示。欠乏の診断や補給の指示ではありません。エネルギー・上限目標・比較専用値は対象外。'+(researchIncludePartial?' 入力途中の日を含むため暫定です。':'')+'</p><div class="nl-r-list">'+watchHtml+'</div></section>';
+ const primary=['energy','protein','fat','carbs','fiber','salt','water','cholesterol'],mineral=['sodium','potassium','calcium','magnesium','phosphorus','iron','zinc','copper','manganese','iodine','selenium','chromium','molybdenum'];
+ const filtered=current.nutrients.filter(x=>researchFilter==='all'||researchFilter==='main'&&primary.includes(x.key)||researchFilter==='minerals'&&mineral.includes(x.key)||researchFilter==='comparison'&&t?.values[x.key]?.category==='comparison'||researchFilter==='vitamins'&&!primary.includes(x.key)&&!mineral.includes(x.key));
+ researchDialog.querySelector('#nl-r-averages').innerHTML=filtered.map(n=>{const s=periodStats(days,n.key,researchIncludePartial),v=t?.values[n.key],r={value:s.average??0,known:s.average===null?0:1,missing:0,trace:s.usable.some(d=>d.totals[n.key].trace>0)?1:0,estimated:s.estimatedDays};return (v?row(n,r,v,s.average===null?0:1):'<div class="nl-target-row">'+esc(n.label)+'　'+fmt(s.average)+' '+esc(n.unit)+'</div>')+'<div class="nl-note">有効 '+s.usable.length+'日 / 成分欠測 '+s.missingDays+'日</div>';}).join('');
+}
+function renderSimulation(){
+ const el=document.querySelector('#nl-simulation');if(!el||!current)return;el.hidden=current.mode!=='experiment'||typeof current.comparison!=='function';if(el.hidden)return;
+ const key=el.querySelector('select').value,n=current.nutrients.find(n=>n.key===key),base=current.comparison(),a=base.totals[key],b=current.totals[key],t=targets(p)?.values[key];
+ const validA=base.count>0&&a.known>0,validB=current.count>0&&b.known>0;
+ const combined={value:(validA?a.value:0)+(validB?b.value:0),known:a.known+b.known,missing:a.missing+b.missing,trace:a.trace+b.trace,estimated:a.estimated+b.estimated};
+ el.querySelector('#nl-sim-result').innerHTML='<p class="nl-r-note">記録日 '+esc(current.date)+'（'+(base.complete?'完了':'入力途中・未記録')+'）<br>記録：'+(validA?fmt(a.value):'—')+' '+esc(n.unit)+' ＋ 実験：'+(validB?fmt(b.value):'—')+' '+esc(n.unit)+'</p>'+(t?row(n,combined,t,base.count+current.count):'<p>合計 '+(combined.known>0?fmt(combined.value):'—')+' '+esc(n.unit)+'</p>');
+}
+
+const api={ageGroup,energyEstimate,targets,percentage,periodStats,belowReference,rankContributions,update(ctx){current=ctx;mount();if(typeof current.research==='function')mountResearch();paint();renderResearch();renderSimulation();}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NutritionTargets=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
