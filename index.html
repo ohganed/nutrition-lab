@@ -290,7 +290,18 @@ function nutrientRow(n,t){const r=t[n.key],empty=r.known===0&&r.missing>0;return
 function renderNutrition(){const list=analyzed(),t=calculateTotals(list,db,keys,active().foodSnapshots),energy=t.energy||{value:0,missing:0,known:0},meta=k=>DATA.nutrients.find(n=>n.key===k);
  $('#nutrition-summary').innerHTML=`<div class="energy"><label>エネルギー${energy.missing?'（部分合計）':''}${energy.estimated?'（推定値を含む）':''}</label><div class="energy-number">${energy.known===0&&energy.missing?'—':num(energy.value,0)}<small>kcal</small></div></div><div class="macro-grid">${[['protein','たんぱく質'],['fat','脂質'],['carbs','炭水化物']].map(([k,label])=>`<div class="macro"><span>${label}</span><strong>${t[k]?.known===0&&t[k]?.missing?'—':t[k]?.trace>0&&t[k]?.value===0?'Tr':num(t[k]?.value||0)} <small>g</small></strong><i></i>${t[k]?.missing?'<small>部分合計</small>':''}${t[k]?.trace?'<small>微量値を含む</small>':''}${t[k]?.estimated?'<small>推定値を含む</small>':''}</div>`).join('')}</div>${['fiber','salt'].filter(k=>meta(k)).map(k=>nutrientRow(meta(k),t)).join('')}`;
  $('#nutrient-details').innerHTML=DATA.nutrients.filter(n=>!['energy','protein','fat','carbs','fiber','salt'].includes(n.key)).map(n=>nutrientRow(n,t)).join('');
- if(window.NutritionTargets){ const daily=entriesOn(active(),activeDate()); window.NutritionTargets.update({totals:calculateTotals(daily,db,keys,active().foodSnapshots),count:daily.length,nutrients:DATA.nutrients,mode,date,complete:mode==='record'&&dayComplete(state,date)}); }
+ if(window.NutritionTargets){ const daily=entriesOn(active(),activeDate()); window.NutritionTargets.update({totals:calculateTotals(daily,db,keys,active().foodSnapshots),count:daily.length,nutrients:DATA.nutrients,mode,date,complete:mode==='record'&&dayComplete(state,date),
+ research(period,key){
+  const end=date>localDate()?localDate():date,start=iso(stamp(end)-(period-1)*DAY);
+  const days=dateRange(start,end).map(d=>{
+   const es=entriesOn(state,d),totals=calculateTotals(es,db,keys,state.foodSnapshots),complete=dayComplete(state,d);
+   const foods=es.map(e=>{const f=(e.snapshotId&&state.foodSnapshots[e.snapshotId])||db.get(e.foodId),r=calculateTotals([e],db,[key],state.foodSnapshots)[key];return {id:e.foodId,name:f?.name||e.foodId,grams:e.grams,value:r.known?r.value:null};});
+   return {date:d,count:es.length,complete,totals,foods};
+  });
+  return {start,end,days};
+ },
+ comparison(){const es=entriesOn(state,date);return {totals:calculateTotals(es,db,keys,state.foodSnapshots),count:es.length,complete:dayComplete(state,date)};}
+ }); }
 }
 function renderRecord(){const list=entries();$('#record-title').textContent=mode==='experiment'?'実験の組み合わせ':`${SLOTS[slot]}の記録`;$('#record-meta').textContent=`${list.length} 品 / ${num(list.reduce((a,e)=>a+e.grams,0))} g`;
  $('#record-list').innerHTML=list.length?list.map(e=>{const f=getFood(e.foodId);return `<div class="record-row"><div class="record-name">${esc(friendly(f))}<small>${esc(f.name)}<br>標準量${num(portion(e.foodId))}g · <button data-food="${esc(f.id)}">食品設定</button></small></div><div class="amount-controls"><label class="weight-control"><input aria-label="${esc(friendly(f))}の数量" type="number" min="0.001" max="100000" step="any" value="${num(e.grams/portion(e.foodId),3).replace(/,/g,'')}" data-quantity="${esc(f.id)}"><span>食分</span></label><label class="weight-control"><input aria-label="${esc(friendly(f))}の可食部重量" type="number" min="0.1" max="100000" step="0.1" value="${e.grams}" data-grams="${esc(f.id)}"><span>g</span></label></div><button class="remove" data-remove="${esc(f.id)}" aria-label="${esc(friendly(f))}を削除">×</button></div>`;}).join(''):'<div class="empty"><b>＋</b>まだ食品がありません。<br>上の食品ボタンから、ひとつ選んでみましょう。</div>';
