@@ -40,6 +40,24 @@ a.ai-export-entry:hover{background:#dceee0}
 .topbar nav a.ai-nav{display:inline-flex;align-items:center;justify-content:center;color:#1e6443;background:#eaf4ed;border:1px solid #c4d9c8;border-radius:8px;text-decoration:none;padding:10px 12px;font-size:12px;font-weight:700;white-space:nowrap}
 @media(max-width:680px){.topbar nav a.ai-nav{font-size:9px;padding:7px 6px}}
 @media(max-width:375px){.topbar nav a.ai-nav{display:none}}
+
+.nl-contrib{margin:18px 0 12px;border-top:1px solid #d4decb;padding-top:14px}
+.nl-contrib h3{font-size:15px;margin:0 0 11px;color:#24563d}
+.nl-contrib label{display:grid;gap:5px;font-size:12px;color:#516b59}
+.nl-contrib select{width:100%;font-size:16px}
+.nl-contrib-context{font-size:11px;line-height:1.65;color:#5f7463;margin:10px 0}
+.nl-contrib-total{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;border-radius:10px;background:#fbfdf8;padding:11px 12px;margin:10px 0}
+.nl-contrib-total strong{font-size:23px;font-weight:600;color:#236c50;overflow-wrap:anywhere}
+.nl-contrib-list{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.nl-contrib-item{background:#f9fbf6;padding:10px 11px;border-radius:8px;border:1px solid #dbe5d6;min-width:0}
+.nl-contrib-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-size:12px}
+.nl-contrib-name{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.nl-contrib-value{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nl-contrib-item small{font-size:10px;color:#65796b;display:block;line-height:1.6;margin-top:3px}
+.nl-contrib-bar{height:8px;background:#e4ece0;border-radius:9px;overflow:hidden;margin-top:8px}
+.nl-contrib-bar i{height:100%;display:block;border-radius:9px;background:linear-gradient(90deg,#b6dcc3,#236c50)}
+.nl-contrib-zero summary{font-size:12px}.nl-contrib-zero{margin-top:8px}
+.nl-contrib-empty{padding:12px 0;color:#607565;font-size:12px;line-height:1.7}
 </style></head>
 <body>
 <header class="topbar"><a class="brand" href="#"><span class="brand-mark">N<span>・</span></span><span>Nutrition Lab<small>食べるを、知る。</small></span></a><nav aria-label="ツール"><button id="trends-open">栄養の変化</button><button id="history-open">食事履歴</button><a class="ai-nav" href="./ai-export.html" aria-label="AI分析・データ出力ページへ">AI分析</a><button id="settings-open">設定・保存</button></nav></header>
@@ -52,7 +70,7 @@ a.ai-export-entry:hover{background:#dceee0}
 <div class="tier-tabs" role="group" aria-label="食品の分類"><button data-tier="1" class="active">第1軍<span>いつもの</span></button><button data-tier="2">第2軍<span>ときどき</span></button><button data-tier="3">第3軍<span>試した食品</span></button><button data-tier="4">第4軍<span>全食品を探す</span></button></div>
 <p class="hint" id="tier-hint"></p><div id="search-tools" hidden><label class="searchbox"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="食品名・食品番号で検索" aria-label="食品を検索"></label><label class="group-filter">食品群<select id="group"><option value="">すべての食品群</option></select></label></div>
 <div id="food-grid" class="food-grid"></div><button id="show-more" class="wide" hidden>さらに表示</button><p class="food-footnote">タップで標準量を追加。量・調理状態は記録欄で確認できます。</p></section>
-<aside class="panel analysis-panel" tabindex="0" aria-labelledby="analysis-title"><div class="panel-heading"><div><p class="eyebrow">02 / DISCOVER</p><h2 id="analysis-title">栄養を見てみよう</h2></div></div><div class="segmented compact" role="group" aria-label="集計範囲"><button data-scope="meal" class="active">この食事</button><button data-scope="day">1日合計</button></div><div id="nutrition-summary"></div><details id="details-nutrients"><summary>ビタミン・ミネラルなどを詳しく</summary><div id="nutrient-details"></div></details><p class="analysis-note">可食部の重量から計算した推計値です。未測定を含む栄養素は「部分合計」と表示します。</p><button id="ai-open" class="ai-button">Ollamaで食事を振り返る <span>任意</span></button></aside>
+<aside class="panel analysis-panel" tabindex="0" aria-labelledby="analysis-title"><div class="panel-heading"><div><p class="eyebrow">02 / DISCOVER</p><h2 id="analysis-title">栄養を見てみよう</h2></div></div><div class="segmented compact" role="group" aria-label="集計範囲"><button data-scope="meal" class="active">この食事</button><button data-scope="day">1日合計</button></div><div id="nutrition-summary"></div><section class="nl-contrib" aria-labelledby="nl-contrib-title"><h3 id="nl-contrib-title">食品別の栄養寄与率</h3><label for="nl-contrib-nutrient">栄養素を選択<select id="nl-contrib-nutrient"></select></label><div id="nl-contrib-result" aria-live="polite"></div></section><details id="details-nutrients"><summary>ビタミン・ミネラルなどを詳しく</summary><div id="nutrient-details"></div></details><p class="analysis-note">可食部の重量から計算した推計値です。未測定を含む栄養素は「部分合計」と表示します。</p><button id="ai-open" class="ai-button">Ollamaで食事を振り返る <span>任意</span></button></aside>
 <section class="panel record-panel" tabindex="0" aria-labelledby="record-title"><div class="panel-heading"><div><p class="eyebrow">03 / YOUR PLATE</p><h2 id="record-title">食事の記録</h2></div><span id="record-meta" class="quiet"></span></div><details class="record-completion"><summary id="completion-summary">1日の記録を確認する</summary><label>この食事の状態<select id="meal-status"><option value="">未記録・入力途中</option><option value="recorded">記録済み</option><option value="skipped">食べなかった</option></select></label><p id="day-status" role="status"></p><button id="day-complete">1日の記録を完了する</button><small>食品のある区分は「記録済み」、空の区分は「食べなかった」として4区分を確定します。</small></details><div id="record-list"></div><details class="day-note"><summary>その日のメモ・成分表の版</summary><label>生活や食事のメモ（500字まで）<textarea id="day-note" maxlength="500" rows="2" placeholder="例：自炊を始めた、旅行中"></textarea></label><button id="note-save">メモを保存</button><p id="record-source" class="hint"></p></details><div class="record-footer"><span id="save-status" role="status">端末内に自動保存</span><button id="undo" disabled>直前の変更を戻す</button></div></section>
 </div>
 <footer class="page-footer"><span id="source-label"></span><a href="https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html" target="_blank" rel="noopener">出典・食品成分表 ↗</a><p>標準量はアプリ独自の初期設定です。栄養実験・食生活の理解にご利用ください。</p></footer>
@@ -287,8 +305,40 @@ function renderFood(){
  $$('[data-tier]').forEach(b=>{const on=+b.dataset.tier===tier;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);});
 }
 function nutrientRow(n,t){const r=t[n.key],empty=r.known===0&&r.missing>0;return `<div class="nutrient-row"><span>${esc(n.label)}${r.missing?'<br><small>部分合計・未測定 '+r.missing+'品</small>':''}${r.trace?'<br><small>微量値を含む</small>':''}${r.estimated?'<br><small>推定値を含む</small>':''}</span><span class="value"><b>${empty?'—':r.trace>0&&r.value===0?'Tr':num(r.value,n.unit==='µg'||n.unit==='μg'?1:2)}</b> <small>${esc(n.unit)}</small></span></div>`;}
+
+/* Read-only nutrient-source analysis. Same totals and snapshots as the existing workspace. */
+function calculateFoodContributions(list,db,key,snapshots={}){
+ const byFood=new Map();
+ for(const e of list){
+  const f=(e.snapshotId&&snapshots[e.snapshotId])||db.get(e.foodId);
+  const identity=e.foodId;
+  const row=byFood.get(identity)||{id:identity,name:f?.name||('食品ID '+identity),grams:0,value:0,known:0,missing:0,trace:0,estimated:0,entryCount:0};
+  const r=calculateTotals([e],db,[key],snapshots)[key];
+  row.grams+=e.grams;row.value+=r.value;row.known+=r.known;row.missing+=r.missing;row.trace+=r.trace;row.estimated+=r.estimated;row.entryCount++;
+  byFood.set(identity,row);
+ }
+ const rows=[...byFood.values()].sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name,'ja'));
+ const total=calculateTotals(list,db,[key],snapshots)[key];
+ return {total,rows:rows.map(r=>({...r,share:r.known>0&&total.value>0?100*r.value/total.value:null}))};
+}
+function renderFoodContributions(list){
+ const selected=$('#nl-contrib-nutrient').value,n=DATA.nutrients.find(n=>n.key===selected),result=$('#nl-contrib-result');
+ if(!n)return;
+ const {total,rows}=calculateFoodContributions(list,db,n.key,active().foodSnapshots);
+ const context=mode==='experiment'?'実験・'+(scope==='day'?'全食事':SLOTS[slot]):date+'・'+(scope==='day'?'1日合計':SLOTS[slot]);
+ const number=v=>v===0?'0':(Math.abs(v)<0.01?Number(v.toPrecision(3)).toString():num(v,Math.abs(v)<1?3:2));
+ const amount=r=>r.known===0?'不明':r.value===0&&r.trace?'Tr（微量）':number(r.value)+' '+esc(n.unit);
+ const markers=r=>[r.missing?'欠測 '+r.missing+'件':null,r.trace?'微量 '+r.trace+'件':null,r.estimated?'推定 '+r.estimated+'件':null].filter(Boolean).join('・');
+ const renderRow=r=>'<li class="nl-contrib-item"><div class="nl-contrib-row"><span class="nl-contrib-name">'+esc(r.name)+'</span><span class="nl-contrib-value">'+amount(r)+'<small>'+(r.share===null||r.value===0&&r.trace?'寄与率 —':num(r.share,1)+'%')+'</small></span></div><small>記録重量 '+num(r.grams,2)+'g'+(markers(r)?' ／ '+esc(markers(r)):'')+'</small>'+(r.share!==null&&r.value>0?'<div class="nl-contrib-bar" aria-hidden="true"><i style="width:'+Math.max(0,Math.min(100,r.share))+'%"></i></div>':'')+'</li>';
+ const positive=rows.filter(r=>r.value>0),other=rows.filter(r=>!(r.value>0));
+ const coverage=mode==='record'?(scope==='day'?(dayComplete(state,date)?'全区分確認済み':'未確認の食事を含む可能性があります'):(state.mealStatus[date+':'+slot]==='skipped'?'食べなかったと記録済み':state.mealStatus[date+':'+slot]==='recorded'?'食事記録確認済み':'入力途中・未確認')):'履歴に保存しない実験データ';
+ if(!list.length){result.innerHTML='<p class="nl-contrib-context">'+esc(context)+' ／ '+esc(coverage)+'</p><p class="nl-contrib-empty">'+(mode==='record'&&scope==='meal'&&state.mealStatus[date+':'+slot]==='skipped'?'この食事は食べなかったと記録されています。':'対象の食品記録がありません。未記録は摂取ゼロではありません。')+'</p>';return;}
+ result.innerHTML='<p class="nl-contrib-context">'+esc(context)+' ／ '+esc(coverage)+'</p><div class="nl-contrib-total"><span>'+esc(n.label)+(total.missing?'（部分合計）':'')+'<small style="display:block">'+esc(markers(total))+'</small></span><strong>'+amount(total)+'</strong></div><p class="nl-contrib-context">寄与率は数値が分かる記録成分の合計に占める割合です。欠測はゼロに置換せず、微量は正確なゼロと区別します。'+(total.value<=0?' 数値の合計が0のため寄与率は算出できません。':'')+'</p>'+(positive.length?'<ol class="nl-contrib-list">'+positive.map(renderRow).join('')+'</ol>':'<p class="nl-contrib-empty">数値として正の寄与が確認できる食品はありません。</p>')+(other.length?'<details class="nl-contrib-zero"><summary>ゼロ・微量・欠測の食品（'+other.length+'種類）</summary><ol class="nl-contrib-list">'+other.map(renderRow).join('')+'</ol></details>':'');
+}
+
 function renderNutrition(){const list=analyzed(),t=calculateTotals(list,db,keys,active().foodSnapshots),energy=t.energy||{value:0,missing:0,known:0},meta=k=>DATA.nutrients.find(n=>n.key===k);
  $('#nutrition-summary').innerHTML=`<div class="energy"><label>エネルギー${energy.missing?'（部分合計）':''}${energy.estimated?'（推定値を含む）':''}</label><div class="energy-number">${energy.known===0&&energy.missing?'—':num(energy.value,0)}<small>kcal</small></div></div><div class="macro-grid">${[['protein','たんぱく質'],['fat','脂質'],['carbs','炭水化物']].map(([k,label])=>`<div class="macro"><span>${label}</span><strong>${t[k]?.known===0&&t[k]?.missing?'—':t[k]?.trace>0&&t[k]?.value===0?'Tr':num(t[k]?.value||0)} <small>g</small></strong><i></i>${t[k]?.missing?'<small>部分合計</small>':''}${t[k]?.trace?'<small>微量値を含む</small>':''}${t[k]?.estimated?'<small>推定値を含む</small>':''}</div>`).join('')}</div>${['fiber','salt'].filter(k=>meta(k)).map(k=>nutrientRow(meta(k),t)).join('')}`;
+ renderFoodContributions(list);
  $('#nutrient-details').innerHTML=DATA.nutrients.filter(n=>!['energy','protein','fat','carbs','fiber','salt'].includes(n.key)).map(n=>nutrientRow(n,t)).join('');
  if(window.NutritionTargets){ const daily=entriesOn(active(),activeDate()); window.NutritionTargets.update({totals:calculateTotals(daily,db,keys,active().foodSnapshots),count:daily.length,nutrients:DATA.nutrients,mode,date,complete:mode==='record'&&dayComplete(state,date),
  research(period,key){
@@ -309,6 +359,9 @@ function renderRecord(){const list=entries();$('#record-title').textContent=mode
 }
 function render(){renderFood();renderNutrition();renderRecord();renderCompletion();}
 function openFood(id){selectedFood=id;const f=getFood(id);$('#food-dialog-title').textContent=friendly(f);$('#food-fullname').textContent=f.name;$('#food-source-info').textContent=`食品番号 ${f.id} ｜ ${f.group||'過去の成分表'} ｜ 成分は可食部100gあたり`;$('#portion-input').value=portion(id);$('#manual-rank').value=state.manual[id]||'auto';$('#manual-rank').disabled=mode==='experiment';const count=Object.values(state.meals).filter(es=>es.some(e=>e.foodId===id)).length;$('#rank-explain').textContent=`現在は第${foodRank(state,id)}軍。実際の食事で${count}回記録。${mode==='experiment'?'実験中の標準量は一時設定です。分類は食事記録モードで変更できます。':'標準量はアプリ独自設定です。'}`;const t=calculateTotals([{foodId:id,grams:100}],db,keys);$('#food-values').innerHTML=DATA.nutrients.map(n=>nutrientRow(n,t)).join('');$('#food-dialog').showModal();}
+$('#nl-contrib-nutrient').innerHTML=DATA.nutrients.map(n=>'<option value="'+esc(n.key)+'">'+esc(n.label)+'（'+esc(n.unit)+'）</option>').join('');
+$('#nl-contrib-nutrient').value='protein';
+$('#nl-contrib-nutrient').onchange=()=>renderFoodContributions(analyzed());
 $('#date').value=date;
 $('#meal-tabs').innerHTML=Object.entries(SLOTS).map(([k,v])=>`<button data-slot="${k}" class="${k===slot?'active':''}" aria-pressed="${k===slot}">${v}</button>`).join('');
 const groups=[...new Set(DATA.foods.map(f=>String(f.group)))];$('#group').innerHTML='<option value="">すべての食品群</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
